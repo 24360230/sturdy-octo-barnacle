@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tower Foundation Check-In</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #17120A;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      font-family: 'DM Sans', sans-serif;
+      color: #FAF7F0;
+      padding: 2.5rem 1.5rem 3rem;
+      background-image:
+        radial-gradient(ellipse at 50% 0%, rgba(233,196,106,0.08) 0%, transparent 60%);
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .eyebrow {
+      font-size: 0.7rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: #E9C46A;
+      opacity: 0.7;
+      margin-bottom: 0.4rem;
+    }
+
+    h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.75rem;
+      font-weight: 900;
+      color: #FAF7F0;
+      letter-spacing: -0.01em;
+    }
+
+    h1 span {
+      color: #E9C46A;
+    }
+
+    /* Wheel wrapper */
+    .wheel-wrap {
+      position: relative;
+      width: 380px;
+      height: 380px;
+      margin-bottom: 1.8rem;
+    }
+
+    /* Pointer — triangle pointing DOWN from top center */
+    .pointer {
+      position: absolute;
+      top: -4px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: 0;
+      height: 0;
+      border-left: 13px solid transparent;
+      border-right: 13px solid transparent;
+      border-top: 26px solid #E9C46A;
+      filter: drop-shadow(0 2px 6px rgba(233,196,106,0.6));
+    }
+
+    canvas#wheel {
+      display: block;
+      border-radius: 50%;
+      box-shadow:
+        0 0 0 5px rgba(233,196,106,0.25),
+        0 0 40px rgba(233,196,106,0.12),
+        0 24px 64px rgba(0,0,0,0.6);
+    }
+
+    /* Spin button */
+    #spinBtn {
+      padding: 0.85rem 3.5rem;
+      background: #E9C46A;
+      color: #17120A;
+      border: none;
+      border-radius: 50px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 4px 20px rgba(233,196,106,0.35);
+      margin-bottom: 1.8rem;
+    }
+
+    #spinBtn:hover:not(:disabled) {
+      background: #F4D171;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(233,196,106,0.5);
+    }
+
+    #spinBtn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    #spinBtn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Result card */
+    #resultCard {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(233,196,106,0.2);
+      border-radius: 18px;
+      padding: 1.75rem 2rem;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+      pointer-events: none;
+    }
+
+    #resultCard.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .result-label {
+      font-size: 0.65rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #E9C46A;
+      opacity: 0.75;
+      margin-bottom: 0.5rem;
+    }
+
+    .result-format {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #FAF7F0;
+      margin-bottom: 0.75rem;
+    }
+
+    .result-desc {
+      font-size: 0.9rem;
+      color: rgba(250,247,240,0.65);
+      line-height: 1.55;
+      margin-bottom: 1rem;
+    }
+
+    .result-question {
+      font-size: 1.05rem;
+      font-weight: 500;
+      line-height: 1.65;
+      color: #FAF7F0;
+      margin-bottom: 1.1rem;
+      font-style: italic;
+    }
+
+    .win-prompts {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .win-prompt {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.55rem 0.9rem;
+      background: rgba(255,255,255,0.05);
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+
+    .win-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    #newQuestionBtn {
+      display: none;
+      background: transparent;
+      border: 1px solid rgba(233,196,106,0.35);
+      color: #E9C46A;
+      padding: 0.5rem 1.4rem;
+      border-radius: 50px;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      transition: background 0.18s, border-color 0.18s;
+    }
+
+    #newQuestionBtn:hover {
+      background: rgba(233,196,106,0.1);
+      border-color: rgba(233,196,106,0.6);
+    }
+
+    .fallback-note {
+      margin-top: 1.4rem;
+      font-size: 0.72rem;
+      color: rgba(250,247,240,0.3);
+      letter-spacing: 0.04em;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="eyebrow">Peter &amp; Elizabeth Tower Foundation</div>
+    <h1>Staff <span>Check-In</span></h1>
+  </header>
+
+  <div class="wheel-wrap">
+    <div class="pointer"></div>
+    <canvas id="wheel" width="380" height="380"></canvas>
+  </div>
+
+  <button id="spinBtn" onclick="spin()">Spin</button>
+
+  <div id="resultCard">
+    <div class="result-label">Today's format</div>
+    <div class="result-format" id="resultFormat"></div>
+    <div class="result-desc" id="resultDesc"></div>
+    <div class="result-question" id="resultQuestion"></div>
+    <div class="win-prompts" id="winPrompts" style="display:none">
+      <div class="win-prompt"><div class="win-dot" style="background:#F4A261"></div><span>A win from last week</span></div>
+      <div class="win-prompt"><div class="win-dot" style="background:#2A9D8F"></div><span>Something you're looking forward to this week</span></div>
+      <div class="win-prompt"><div class="win-dot" style="background:#E76F51"></div><span>Something you could use help with</span></div>
+    </div>
+    <button id="newQuestionBtn" onclick="newQuestion()">↻ &nbsp;Different question</button>
+  </div>
+
+  <p class="fallback-note">Not feeling it? You can always give a number 1–10. (No 7s — that's a cop-out.)</p>
+
+<script>
+  const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSqEd3ZJOlbvwgWaERACAnBiLizC1Mb7SKtOv-yPUzKkrM-8axQ6H4mK7hwWvv06-RyVzDDKpBRJH7x/pub?gid=0&single=true&output=csv';
+
+  let questions = [];
+  let usedIndices = new Set();
+
+  fetch(CSV_URL)
+    .then(r => r.text())
+    .then(text => {
+      const lines = text.split('\n').map(l => l.trim().replace(/^"|"$/g, '')).filter(Boolean);
+      questions = lines.slice(1); // skip header
+    })
+    .catch(err => console.warn('Could not load questions:', err));
+
+  // Segments: label lines, color, text color, result info
+  const segments = [
+    {
+      arcLabel: ['Two', 'Words'],
+      formatName: 'Two Words',
+      color: '#C87941',
+      textColor: '#FAF7F0',
+      desc: 'Share two words — just two — that capture where you\'re at right now.',
+      type: 'two-words'
+    },
+    {
+      arcLabel: ['Win · Forward', '· Help'],
+      formatName: 'Win / Forward / Help',
+      color: '#2A9D8F',
+      textColor: '#FAF7F0',
+      desc: 'Three quick things from each person:',
+      type: 'win'
+    },
+    {
+      arcLabel: ['Check-In', 'Question'],
+      formatName: 'Check-In Question',
+      color: '#9B4E32',
+      textColor: '#FAF7F0',
+      desc: 'Take 30 seconds, then share your response.',
+      type: 'question'
+    },
+  ];
+
+  const canvas = document.getElementById('wheel');
+  const ctx = canvas.getContext('2d');
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  const radius = canvas.width / 2 - 8;
+
+  let currentAngle = 0;
+  let animating = false;
+
+  function drawWheel(angleDeg) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const totalAngleRad = angleDeg * Math.PI / 180;
+    const n = segments.length;
+    const sliceAngle = (2 * Math.PI) / n;
+
+    segments.forEach((seg, i) => {
+      const start = totalAngleRad + i * sliceAngle;
+      const end = start + sliceAngle;
+      const mid = start + sliceAngle / 2;
+
+      // Segment
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, radius, start, end);
+      ctx.closePath();
+
+      // Subtle radial gradient per segment
+      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+      grad.addColorStop(0, lighten(seg.color, 0.18));
+      grad.addColorStop(1, seg.color);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Divider lines
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + radius * Math.cos(start), cy + radius * Math.sin(start));
+      ctx.strokeStyle = '#17120A';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Label
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(mid);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = seg.textColor;
+
+      const lines = seg.arcLabel;
+      const lineHeight = 19;
+      const textR = radius * 0.62;
+
+      lines.forEach((line, li) => {
+        const yOff = (li - (lines.length - 1) / 2) * lineHeight;
+        ctx.font = `600 14px 'DM Sans', sans-serif`;
+        ctx.fillText(line, textR, yOff);
+      });
+
+      ctx.restore();
+    });
+
+    // Outer gold ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#E9C46A';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    // Center hub background
+    ctx.beginPath();
+    ctx.arc(cx, cy, 30, 0, 2 * Math.PI);
+    ctx.fillStyle = '#17120A';
+    ctx.fill();
+    ctx.strokeStyle = '#E9C46A';
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+
+    // Hub inner dot
+    ctx.beginPath();
+    ctx.arc(cx, cy, 9, 0, 2 * Math.PI);
+    ctx.fillStyle = '#E9C46A';
+    ctx.fill();
+  }
+
+  function lighten(hex, amount) {
+    const num = parseInt(hex.slice(1), 16);
+    const r = Math.min(255, (num >> 16) + Math.round(255 * amount));
+    const g = Math.min(255, ((num >> 8) & 0xff) + Math.round(255 * amount));
+    const b = Math.min(255, (num & 0xff) + Math.round(255 * amount));
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function getSegmentAtPointer(angleDeg) {
+    // Pointer at top = canvas 270°
+    const n = segments.length;
+    const sliceDeg = 360 / n;
+    const normalized = ((270 - angleDeg) % 360 + 360) % 360;
+    return Math.floor(normalized / sliceDeg);
+  }
+
+  function spin() {
+    if (animating) return;
+    animating = true;
+
+    document.getElementById('spinBtn').disabled = true;
+    const card = document.getElementById('resultCard');
+    card.classList.remove('visible');
+
+    const targetSeg = Math.floor(Math.random() * segments.length);
+    const sliceDeg = 360 / segments.length;
+
+    // Land at center of target segment ± small random offset
+    const segCenter = targetSeg * sliceDeg + sliceDeg / 2;
+    const pointerAngle = 270;
+    const landBase = pointerAngle - segCenter;
+    const offset = (Math.random() - 0.5) * (sliceDeg * 0.55); // variation within segment
+
+    const extraSpins = (6 + Math.floor(Math.random() * 3)) * 360;
+    const delta = ((landBase - currentAngle) % 360 + 360) % 360;
+    const targetAngle = currentAngle + extraSpins + delta + offset;
+
+    const startAngle = currentAngle;
+    const duration = 4200 + Math.random() * 900;
+    const startTime = performance.now();
+
+    function easeOut(t) {
+      // Quart ease out for a satisfying deceleration
+      return 1 - Math.pow(1 - t, 4);
+    }
+
+    function frame(now) {
+      const elapsed = now - startTime;
+      const t = Math.min(elapsed / duration, 1);
+      currentAngle = startAngle + (targetAngle - startAngle) * easeOut(t);
+      drawWheel(currentAngle);
+
+      if (t < 1) {
+        requestAnimationFrame(frame);
+      } else {
+        currentAngle = targetAngle;
+        animating = false;
+        document.getElementById('spinBtn').disabled = false;
+        showResult(getSegmentAtPointer(currentAngle));
+      }
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  function showResult(segIdx) {
+    const seg = segments[segIdx];
+    document.getElementById('resultFormat').textContent = seg.formatName;
+    document.getElementById('resultDesc').textContent = seg.desc;
+
+    const qEl = document.getElementById('resultQuestion');
+    const wEl = document.getElementById('winPrompts');
+    const nBtn = document.getElementById('newQuestionBtn');
+
+    qEl.textContent = '';
+    qEl.style.display = 'none';
+    wEl.style.display = 'none';
+    nBtn.style.display = 'none';
+
+    if (seg.type === 'question') {
+      const q = getRandomQuestion();
+      qEl.textContent = q ? `"${q}"` : '';
+      qEl.style.display = q ? 'block' : 'none';
+      nBtn.style.display = 'inline-block';
+    } else if (seg.type === 'win') {
+      wEl.style.display = 'flex';
+    }
+
+    setTimeout(() => document.getElementById('resultCard').classList.add('visible'), 80);
+  }
+
+  function getRandomQuestion() {
+    if (!questions.length) return null;
+    if (usedIndices.size >= questions.length) usedIndices.clear();
+    let idx;
+    do { idx = Math.floor(Math.random() * questions.length); }
+    while (usedIndices.has(idx));
+    usedIndices.add(idx);
+    return questions[idx];
+  }
+
+  function newQuestion() {
+    const q = getRandomQuestion();
+    const qEl = document.getElementById('resultQuestion');
+    qEl.style.opacity = '0';
+    setTimeout(() => {
+      qEl.textContent = q ? `"${q}"` : '';
+      qEl.style.opacity = '1';
+    }, 180);
+  }
+
+  // Style question fade
+  document.getElementById('resultQuestion').style.transition = 'opacity 0.2s ease';
+
+  // Initial draw
+  drawWheel(0);
+</script>
+</body>
+</html>
